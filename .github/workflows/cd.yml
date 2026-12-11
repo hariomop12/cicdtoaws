@@ -1,0 +1,24 @@
+name: CD
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  deploy:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ec2-user
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            aws ecr get-login-password --region ap-south-1 | docker login --username AWS --password-stdin 346057104888.dkr.ecr.ap-south-1.amazonaws.com
+            docker pull 346057104888.dkr.ecr.ap-south-1.amazonaws.com/hariomrepo:latest
+            docker rm -f file-upload-app || true
+            docker run -d --name file-upload-app --restart unless-stopped -p 3001:3001 346057104888.dkr.ecr.ap-south-1.amazonaws.com/hariomrepo:latest
+
